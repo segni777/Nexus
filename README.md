@@ -226,4 +226,4 @@ See [`nexus/docs/api/graphql.md`](nexus/docs/api/graphql.md) for the full refere
 
 ## License
 
-[MIT](LICENSE) © 2026 Ethan Grammer
+[MIT](LICENSE) © 2026 Segni Melaku
