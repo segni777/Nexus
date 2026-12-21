@@ -76,14 +76,26 @@ export function safeExternalUrl(value: string | null): string | null {
 
           <section class="panel">
             <h2>Campaign views</h2>
-            <app-line-chart
-              [points]="facade.viewsSeries()"
-              label="Cumulative campaign views over time"
-            />
+            @if (facade.completeMetrics()) {
+              <app-line-chart
+                [points]="facade.viewsSeries()"
+                label="Cumulative campaign views over time"
+              />
+            } @else {
+              <p role="status">
+                The chart is unavailable because not all deliverables or snapshots fit on the loaded
+                page.
+              </p>
+            }
           </section>
 
           <section class="panel">
             <h2>Assigned creators ({{ campaign.creators.pageInfo.totalCount }})</h2>
+            @if (campaign.creators.items.length < campaign.creators.pageInfo.totalCount) {
+              <p class="muted">
+                Showing the first {{ campaign.creators.items.length }} assigned creators.
+              </p>
+            }
             @if (campaign.creators.items.length === 0) {
               <p class="muted">No creators are assigned.</p>
             } @else {
@@ -119,6 +131,11 @@ export function safeExternalUrl(value: string | null): string | null {
 
           <section class="panel">
             <h2>Deliverables ({{ campaign.deliverables.pageInfo.totalCount }})</h2>
+            @if (campaign.deliverables.items.length < campaign.deliverables.pageInfo.totalCount) {
+              <p class="muted">
+                Showing the first {{ campaign.deliverables.items.length }} deliverables.
+              </p>
+            }
             @if (campaign.deliverables.items.length === 0) {
               <p class="muted">No deliverables have been created.</p>
             } @else {

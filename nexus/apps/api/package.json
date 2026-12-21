@@ -5,6 +5,10 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
+    "db:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.test.json",
+    "test:integration:ci": "NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest --config jest.integration.config.ts --runInBand",
     "test": "npm run test:unit && npm run test:integration",
     "demo:n-plus-one": "tsx scripts/n-plus-one-demo.ts",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.unit.config.ts --runInBand",

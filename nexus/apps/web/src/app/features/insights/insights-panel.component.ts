@@ -21,7 +21,7 @@ import { InsightsFacade } from './insights.facade';
       <div class="filters" aria-label="Insight filters">
         <label>
           Scope
-          <select [value]="facade.scope() ?? ''" (change)="setScope($event)">
+          <select aria-label="Scope" [value]="facade.scope() ?? ''" (change)="setScope($event)">
             <option value="">All scopes</option>
             <option value="CREATOR">Creator</option>
             <option value="CAMPAIGN">Campaign</option>
@@ -87,6 +87,11 @@ import { InsightsFacade } from './insights.facade';
             </article>
           }
         </div>
+        @if (state.data.length < facade.totalCount()) {
+          <p role="status">
+            Showing the first {{ state.data.length }} of {{ facade.totalCount() }} insights.
+          </p>
+        }
       }
     }
   `,

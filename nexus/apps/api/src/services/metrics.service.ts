@@ -2,23 +2,20 @@ import {
   ConflictError,
   InputError,
   NotFoundError,
-} from '../errors/app-error.js';
-import type { DeliverableRepository } from '../repositories/deliverable.repository.js';
+} from "../errors/app-error.js";
+import type { DeliverableRepository } from "../repositories/deliverable.repository.js";
 import type {
   MetricsRepository,
   NewMetricsSnapshot,
-} from '../repositories/metrics.repository.js';
-import {
-  normalizePage,
-  type PageRequest,
-} from '../repositories/page.js';
+} from "../repositories/metrics.repository.js";
+import { normalizePage, type PageRequest } from "../repositories/page.js";
 
 const metricFields = [
-  'views',
-  'likes',
-  'comments',
-  'shares',
-  'watchTimeSeconds',
+  "views",
+  "likes",
+  "comments",
+  "shares",
+  "watchTimeSeconds",
 ] as const;
 
 export class MetricsService {
@@ -27,32 +24,23 @@ export class MetricsService {
     private readonly deliverables: DeliverableRepository,
   ) {}
 
-  list(
-    deliverableId: string,
-    page?: Partial<PageRequest> | null,
-  ) {
-    return this.metrics.listForDeliverable(
-      deliverableId,
-      normalizePage(page),
-    );
+  list(deliverableId: string, page?: Partial<PageRequest> | null) {
+    return this.metrics.listForDeliverable(deliverableId, normalizePage(page));
   }
 
   async record(input: NewMetricsSnapshot) {
-    const deliverable =
-      await this.deliverables.findById(
-        input.deliverableId,
-      );
+    if (!Number.isFinite(input.capturedAt.getTime())) {
+      throw new InputError("capturedAt must be a valid timestamp");
+    }
+    const deliverable = await this.deliverables.findById(input.deliverableId);
 
     if (!deliverable) {
-      throw new NotFoundError(
-        'Deliverable',
-        input.deliverableId,
-      );
+      throw new NotFoundError("Deliverable", input.deliverableId);
     }
 
-    if (deliverable.status !== 'POSTED') {
+    if (deliverable.status !== "POSTED") {
       throw new ConflictError(
-        'Metrics can only be recorded for a POSTED deliverable',
+        "Metrics can only be recorded for a POSTED deliverable",
       );
     }
 
@@ -60,28 +48,32 @@ export class MetricsService {
       const value = input[field];
 
       if (!Number.isInteger(value) || value < 0) {
-        throw new InputError(
-          `${field} must be a non-negative integer`,
+        throw new InputError(`${field} must be a non-negative integer`);
+      }
+    }
+
+    return this.metrics.withSnapshotLock(
+      input.deliverableId,
+      async (snapshots) => {
+        const latest = await snapshots.findLatestForDeliverable(
+          input.deliverableId,
         );
-      }
-    }
-
-    const latest =
-      await this.metrics.findLatestForDeliverable(
-        input.deliverableId,
-      );
-
-    if (latest) {
-      for (const field of metricFields) {
-        if (input[field] < latest[field]) {
-          throw new ConflictError(
-            `${field} cannot decrease from ${latest[field]} to ${input[field]}`,
-          );
+        if (latest) {
+          if (input.capturedAt <= latest.capturedAt) {
+            throw new ConflictError(
+              "capturedAt must be later than the latest snapshot",
+            );
+          }
+          for (const field of metricFields) {
+            if (input[field] < latest[field]) {
+              throw new ConflictError(
+                `${field} cannot decrease from ${latest[field]} to ${input[field]}`,
+              );
+            }
+          }
         }
-      }
-    }
-
-    // This executes only after every validation passes.
-    return this.metrics.create(input);
+        return snapshots.create(input);
+      },
+    );
   }
 }

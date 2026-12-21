@@ -13,6 +13,10 @@ const PADDING = 24;
       <p class="empty">At least two data points are needed to draw this chart.</p>
     } @else {
       <figure>
+        <div class="summary">
+          <strong>{{ latestValue() }}</strong>
+          <span>latest total</span>
+        </div>
         <svg viewBox="0 0 640 240" role="img" [attr.aria-label]="label()">
           <line x1="24" y1="216" x2="616" y2="216" />
           <polyline [attr.points]="coordinates()" />
@@ -26,6 +30,20 @@ const PADDING = 24;
     }
   `,
   styles: `
+    .summary {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6rem;
+      margin-bottom: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .summary strong {
+      font-size: 1.5rem;
+    }
+    .summary span {
+      color: var(--nx-muted);
+      font-size: 0.85rem;
+    }
     figure {
       margin: 0;
     }
@@ -67,6 +85,7 @@ const PADDING = 24;
 export class LineChartComponent {
   readonly points = input.required<SeriesPoint[]>();
   readonly label = input('Time series');
+  readonly latestValue = computed(() => (this.points().at(-1)?.value ?? 0).toLocaleString('en-US'));
 
   readonly coordinates = computed(() => {
     const points = this.points();

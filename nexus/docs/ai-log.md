@@ -1,5 +1,24 @@
 # AI Assistance Log
 
+## December 20, 2026 — Completed reliability pass
+
+AI assistance reproduced missing campaign spend, same-day snapshot ordering,
+backdated metrics ingestion, and workspace environment-loading failures.
+Campaign spend now uses a grouped repository query and request-scoped loader.
+Charts retain full capture timestamps before daily aggregation. Webhook writes
+use ordered appends and a per-deliverable transactional lock.
+
+Regression tests exercise the exact frontend GraphQL operations against real
+PostgreSQL, concurrent ingestion, reversed same-day snapshots, malformed insight
+payloads, and drawer focus behavior. Service coverage is measured separately:
+100% service coverage alone did not catch the missing field resolver.
+
+The setup now generates Prisma automatically, loads the root environment file
+consistently, runs actual lint/strict checks, and provides a non-watching root
+test command. Documentation distinguishes synthetic records from production
+usage, mock insights from inference, and child-query batching from total
+dashboard query counts. PostgreSQL is the implemented database, not DuckDB.
+
 ## Phase 1 — Schema and deterministic mock data
 
 AI assistance was used to review the Prisma schema, migration history,

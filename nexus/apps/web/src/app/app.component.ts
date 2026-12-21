@@ -6,19 +6,39 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   standalone: true,
   imports: [RouterLink, RouterLinkActive, RouterOutlet],
   template: `
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="shell-header">
       <a class="brand" routerLink="/creators" aria-label="Nexus dashboard home">Nexus</a>
       <nav aria-label="Primary navigation">
-        <a routerLink="/creators" routerLinkActive="active">Creators</a>
-        <a routerLink="/campaigns" routerLinkActive="active">Campaigns</a>
-        <a routerLink="/insights" routerLinkActive="active">Insights</a>
+        <a routerLink="/creators" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Creators</a
+        >
+        <a routerLink="/campaigns" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Campaigns</a
+        >
+        <a routerLink="/insights" routerLinkActive="active" ariaCurrentWhenActive="page"
+          >Insights</a
+        >
       </nav>
     </header>
-    <main>
+    <main id="main-content" tabindex="-1">
       <router-outlet />
     </main>
   `,
   styles: `
+    .skip-link {
+      position: fixed;
+      left: 1rem;
+      top: -100px;
+      z-index: 100;
+      padding: 0.75rem;
+      border-radius: 8px;
+      color: var(--nx-bg);
+      background: var(--nx-accent);
+    }
+    .skip-link:focus {
+      top: 0.75rem;
+    }
     .shell-header {
       position: sticky;
       top: 0;

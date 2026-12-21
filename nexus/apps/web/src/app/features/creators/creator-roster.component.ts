@@ -1,5 +1,12 @@
-import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
-import { Component, HostListener, inject } from '@angular/core';
+import { DatePipe, DecimalPipe, PercentPipe, DOCUMENT } from '@angular/common';
+import {
+  Component,
+  HostListener,
+  inject,
+  viewChild,
+  ElementRef,
+  afterRenderEffect,
+} from '@angular/core';
 import type {
   CreatorFilter,
   CreatorStatus,
@@ -33,7 +40,11 @@ import { CreatorsFacade } from './creators.facade';
       <div class="filters" aria-label="Creator filters">
         <label>
           Status
-          <select [value]="facade.filter().status ?? ''" (change)="setStatus($event)">
+          <select
+            aria-label="Status"
+            [value]="facade.filter().status ?? ''"
+            (change)="setStatus($event)"
+          >
             <option value="">All statuses</option>
             @for (status of statuses; track status) {
               <option [value]="status">{{ status.replaceAll('_', ' ') }}</option>
@@ -42,7 +53,11 @@ import { CreatorsFacade } from './creators.facade';
         </label>
         <label>
           Platform
-          <select [value]="facade.filter().platform ?? ''" (change)="setPlatform($event)">
+          <select
+            aria-label="Platform"
+            [value]="facade.filter().platform ?? ''"
+            (change)="setPlatform($event)"
+          >
             <option value="">All platforms</option>
             @for (platform of platforms; track platform) {
               <option [value]="platform">{{ platform }}</option>
@@ -125,6 +140,7 @@ import { CreatorsFacade } from './creators.facade';
     @if (detailFacade.selectedId()) {
       <div class="drawer-backdrop" (click)="detailFacade.close()">
         <aside
+          #drawer
           class="drawer"
           role="dialog"
           aria-modal="true"
@@ -179,6 +195,11 @@ import { CreatorsFacade } from './creators.facade';
 
                 <section>
                   <h3>Campaigns ({{ creator.campaigns.pageInfo.totalCount }})</h3>
+                  @if (creator.campaigns.items.length < creator.campaigns.pageInfo.totalCount) {
+                    <p class="secondary">
+                      Showing the first {{ creator.campaigns.items.length }} campaigns.
+                    </p>
+                  }
                   @if (creator.campaigns.items.length === 0) {
                     <p class="secondary">No campaign assignments yet.</p>
                   } @else {
@@ -372,6 +393,44 @@ import { CreatorsFacade } from './creators.facade';
 export class CreatorRosterComponent {
   readonly facade = inject(CreatorsFacade);
   readonly detailFacade = inject(CreatorDetailFacade);
+  private readonly document = inject(DOCUMENT);
+  private readonly drawer = viewChild<ElementRef<HTMLElement>>('drawer');
+  private previousFocus: HTMLElement | null = null;
+
+  constructor() {
+    afterRenderEffect(() => {
+      const drawer = this.drawer()?.nativeElement;
+      if (drawer) {
+        this.previousFocus =
+          this.document.activeElement instanceof HTMLElement ? this.document.activeElement : null;
+        drawer.querySelector<HTMLButtonElement>('button')?.focus();
+      } else if (this.previousFocus) {
+        this.previousFocus.focus();
+        this.previousFocus = null;
+      }
+    });
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  trapDrawerFocus(event: KeyboardEvent): void {
+    const drawer = this.drawer()?.nativeElement;
+    if (!drawer || event.key !== 'Tab') return;
+    const controls = [
+      ...drawer.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex="0"]',
+      ),
+    ];
+    const first = controls[0];
+    const last = controls.at(-1);
+    const active = this.document.activeElement;
+    if (event.shiftKey && (active === first || !drawer.contains(active))) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && (active === last || !drawer.contains(active))) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
 
   readonly statuses: readonly CreatorStatus[] = ['ACTIVE', 'PROSPECT', 'PAUSED', 'CHURNED'];
   readonly platforms: readonly Platform[] = ['INSTAGRAM', 'TIKTOK', 'YOUTUBE'];

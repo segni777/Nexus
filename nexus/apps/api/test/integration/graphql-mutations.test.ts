@@ -1,12 +1,12 @@
-import request from 'supertest';
-import { createServer } from '../../src/server.js';
+import request from "supertest";
+import { createServer } from "../../src/server.js";
 import {
   resetTestDb,
   seedIntegrationFixture,
   testDb,
-} from './helpers/database.js';
+} from "./helpers/database.js";
 
-describe('GraphQL mutations', () => {
+describe("GraphQL mutations", () => {
   beforeEach(async () => {
     await resetTestDb();
   });
@@ -16,12 +16,12 @@ describe('GraphQL mutations', () => {
     await testDb.$disconnect();
   });
 
-  it('creates a campaign, assignment, and deliverable', async () => {
+  it("creates a campaign, assignment, and deliverable", async () => {
     const fixture = await seedIntegrationFixture();
     const app = await createServer(testDb);
 
     const campaignResponse = await request(app)
-      .post('/graphql')
+      .post("/graphql")
       .send({
         query: `
           mutation CreateCampaign($brandId: ID!) {
@@ -41,11 +41,11 @@ describe('GraphQL mutations', () => {
       });
 
     expect(campaignResponse.body.errors).toBeUndefined();
-    expect(campaignResponse.body.data.createCampaign.status).toBe('DRAFT');
+    expect(campaignResponse.body.data.createCampaign.status).toBe("DRAFT");
     const campaignId = campaignResponse.body.data.createCampaign.id as string;
 
     const assignmentResponse = await request(app)
-      .post('/graphql')
+      .post("/graphql")
       .send({
         query: `
           mutation AssignCreator($campaignId: ID!, $creatorId: ID!) {
@@ -71,11 +71,11 @@ describe('GraphQL mutations', () => {
     expect(assignmentResponse.body.data.assignCreatorToCampaign).toMatchObject({
       campaignId,
       creatorId: fixture.creator.id,
-      role: 'PRIMARY',
+      role: "PRIMARY",
     });
 
     const deliverableResponse = await request(app)
-      .post('/graphql')
+      .post("/graphql")
       .send({
         query: `
           mutation CreateDeliverable($campaignId: ID!, $creatorId: ID!) {
@@ -97,20 +97,27 @@ describe('GraphQL mutations', () => {
       });
 
     expect(deliverableResponse.body.errors).toBeUndefined();
-    expect(deliverableResponse.body.data.createDeliverable.status).toBe('ASSIGNED');
-    const deliverableId = deliverableResponse.body.data.createDeliverable.id as string;
+    expect(deliverableResponse.body.data.createDeliverable.status).toBe(
+      "ASSIGNED",
+    );
+    const deliverableId = deliverableResponse.body.data.createDeliverable
+      .id as string;
 
-    await expect(testDb.campaign.findUnique({ where: { id: campaignId } }))
-      .resolves.toMatchObject({ name: 'Mutation Campaign', status: 'DRAFT' });
-    await expect(testDb.campaignCreator.findUnique({
-      where: {
-        campaignId_creatorId: {
-          campaignId,
-          creatorId: fixture.creator.id,
+    await expect(
+      testDb.campaign.findUnique({ where: { id: campaignId } }),
+    ).resolves.toMatchObject({ name: "Mutation Campaign", status: "DRAFT" });
+    await expect(
+      testDb.campaignCreator.findUnique({
+        where: {
+          campaignId_creatorId: {
+            campaignId,
+            creatorId: fixture.creator.id,
+          },
         },
-      },
-    })).resolves.toMatchObject({ role: 'PRIMARY' });
-    await expect(testDb.deliverable.findUnique({ where: { id: deliverableId } }))
-      .resolves.toMatchObject({ campaignId, status: 'ASSIGNED' });
+      }),
+    ).resolves.toMatchObject({ role: "PRIMARY" });
+    await expect(
+      testDb.deliverable.findUnique({ where: { id: deliverableId } }),
+    ).resolves.toMatchObject({ campaignId, status: "ASSIGNED" });
   });
 });
