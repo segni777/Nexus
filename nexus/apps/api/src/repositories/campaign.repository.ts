@@ -5,14 +5,16 @@ import type {
   CampaignStatus,
   Prisma,
   PrismaClient,
-} from '@prisma/client';
-import type { Page, PageRequest } from './page.js';
+} from "@prisma/client";
+import type { Page, PageRequest } from "./page.js";
 
 export type CampaignFilter = {
   status?: CampaignStatus | null;
   brandId?: string | null;
   creatorId?: string | null;
 };
+
+export type CampaignSpend = { campaignId: string; spentCents: number };
 
 export type NewCampaign = {
   brandId: string;
@@ -30,17 +32,12 @@ export type NewCampaignAssignment = {
 };
 
 export interface CampaignRepository {
+  findSpendByCampaignIds(ids: readonly string[]): Promise<CampaignSpend[]>;
   findById(id: string): Promise<Campaign | null>;
   findManyByIds(ids: readonly string[]): Promise<Campaign[]>;
-  list(
-    filter: CampaignFilter,
-    page: PageRequest,
-  ): Promise<Page<Campaign>>;
+  list(filter: CampaignFilter, page: PageRequest): Promise<Page<Campaign>>;
   create(input: NewCampaign): Promise<Campaign>;
-  updateStatus(
-    id: string,
-    status: CampaignStatus,
-  ): Promise<Campaign>;
+  updateStatus(id: string, status: CampaignStatus): Promise<Campaign>;
   findAssignment(
     campaignId: string,
     creatorId: string,
@@ -49,13 +46,25 @@ export interface CampaignRepository {
     campaignId: string,
     page: PageRequest,
   ): Promise<Page<CampaignCreator>>;
-  createAssignment(
-    input: NewCampaignAssignment,
-  ): Promise<CampaignCreator>;
+  createAssignment(input: NewCampaignAssignment): Promise<CampaignCreator>;
 }
 
 export class PrismaCampaignRepository implements CampaignRepository {
   constructor(private readonly db: PrismaClient) {}
+
+  async findSpendByCampaignIds(
+    ids: readonly string[],
+  ): Promise<CampaignSpend[]> {
+    const rows = await this.db.campaignCreator.groupBy({
+      by: ["campaignId"],
+      where: { campaignId: { in: [...ids] } },
+      _sum: { agreedRateCents: true },
+    });
+    return rows.map((row) => ({
+      campaignId: row.campaignId,
+      spentCents: row._sum.agreedRateCents ?? 0,
+    }));
+  }
 
   findById(id: string) {
     return this.db.campaign.findUnique({
@@ -86,7 +95,7 @@ export class PrismaCampaignRepository implements CampaignRepository {
     const [items, totalCount] = await Promise.all([
       this.db.campaign.findMany({
         where,
-        orderBy: [{ startDate: 'desc' }, { id: 'asc' }],
+        orderBy: [{ startDate: "desc" }, { id: "asc" }],
         skip: page.offset,
         take: page.limit,
       }),
@@ -135,7 +144,7 @@ export class PrismaCampaignRepository implements CampaignRepository {
     const [items, totalCount] = await Promise.all([
       this.db.campaignCreator.findMany({
         where,
-        orderBy: [{ creatorId: 'asc' }],
+        orderBy: [{ creatorId: "asc" }],
         skip: page.offset,
         take: page.limit,
       }),
@@ -154,7 +163,4 @@ export class PrismaCampaignRepository implements CampaignRepository {
       data: input,
     });
   }
-
-  
-  
 }

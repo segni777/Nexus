@@ -46,4 +46,16 @@ erDiagram
       int    views
       int    likes
     }
+    insights {
+      uuid id PK
+      enum scope
+      uuid scope_id
+      datetime generated_at
+      string model
+      string summary_text
+      json payload_json
+    }
 ```
+
+`insights.scope_id` refers to either a creator or a campaign according to
+`scope`; it is a polymorphic reference, not a database foreign key.

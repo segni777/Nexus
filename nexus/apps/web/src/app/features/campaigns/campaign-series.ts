@@ -23,12 +23,17 @@ function utcDay(value: string): number {
 export function toCampaignViewsSeries(deliverables: readonly DeliverableMetrics[]): SeriesPoint[] {
   const seriesByDeliverable = deliverables.map((deliverable) =>
     deliverable.metrics.items
-      .map((metric) => ({ t: utcDay(metric.capturedAt), value: metric.views }))
+      // Order full timestamps before grouping by day so the last observation wins.
+      .map((metric) => ({
+        t: Date.parse(metric.capturedAt),
+        day: utcDay(metric.capturedAt),
+        value: metric.views,
+      }))
       .sort((left, right) => left.t - right.t),
   );
 
   const days = [
-    ...new Set(seriesByDeliverable.flatMap((series) => series.map((point) => point.t))),
+    ...new Set(seriesByDeliverable.flatMap((series) => series.map((point) => point.day))),
   ].sort((left, right) => left - right);
 
   const indexes = seriesByDeliverable.map(() => 0);
@@ -37,7 +42,7 @@ export function toCampaignViewsSeries(deliverables: readonly DeliverableMetrics[
   return days.map((day) => {
     for (let index = 0; index < seriesByDeliverable.length; index += 1) {
       const series = seriesByDeliverable[index];
-      while (indexes[index] < series.length && series[indexes[index]].t <= day) {
+      while (indexes[index] < series.length && series[indexes[index]].day <= day) {
         latest[index] = series[indexes[index]].value;
         indexes[index] += 1;
       }

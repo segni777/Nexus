@@ -1,229 +1,206 @@
 # Nexus
 
-**A UGC creator and campaign management platform.**
+A creator and campaign analytics workspace built with Angular, TypeScript,
+GraphQL, and PostgreSQL. Explore creator profiles, track committed campaign
+budgets, review deliverables, and view cumulative performance in one dashboard.
 
-Nexus is an internal dashboard for running creator (influencer) marketing. Brands run campaigns, creators are assigned to them at an agreed rate, creators owe deliverables (videos, posts, stories, livestreams), and once content is posted, performance metrics stream in over time.
+The included data is synthetic and reproducible. Insight cards display mock
+records; no social-platform scraping or live AI inference is implemented.
 
-- **Creator roster**: browse creators across TikTok, Instagram, and YouTube, filter by status and platform, and open a detail drawer.
-- **Campaign board**: every campaign grouped by status, with budget and spend.
-- **Campaign detail**: assigned creators, deliverables, and a cumulative views chart.
-- **Insights**: AI-generated summaries for creators and campaigns (currently seeded mock data).
+![Nexus campaign board](nexus/docs/images/campaign-board.png)
 
----
+## What works
 
-## Tech stack
+- **Creator roster:** platform/status filters, pagination, current-page sorting,
+  and an independent detail drawer with Escape, focus trapping, and focus restoration.
+- **Campaign board:** campaigns grouped by status, with brand, dates, budget,
+  committed spend, and spend bars.
+- **Campaign detail:** creator assignments, agreed rates, deliverable statuses,
+  safe post links, and a cumulative views chart.
+- **Insights:** filter by scope/ID, display validated JSON fields, and handle
+  loading, error, and empty results.
+- **API:** typed, paginated GraphQL reads and lifecycle mutations; request-scoped
+  batching; REST health checks and validated metrics ingestion.
 
-| Layer | Technology |
-|---|---|
-| API | Node.js, TypeScript, Express 5, Apollo Server 5 (GraphQL) |
-| Database | PostgreSQL 16, Prisma 6 |
-| Web | Angular 22 (standalone components, signals), Apollo Angular |
-| Validation | Zod |
-| Testing | Jest + Supertest (API), Vitest (web) |
-| Tooling | GraphQL Code Generator, Docker Compose, pino logging |
+## Stack
 
----
+| Area              | Technology                                             |
+| ----------------- | ------------------------------------------------------ |
+| Frontend          | Angular 22, Apollo Angular, RxJS, SCSS, SVG            |
+| Backend           | Node.js 22, Express 5, Apollo Server 5, TypeScript     |
+| Persistence       | PostgreSQL 16, Prisma 6                                |
+| Validation / logs | Zod / Pino                                             |
+| Quality           | Jest, Supertest, Vitest, ESLint, strict TypeScript     |
+| Tooling           | npm workspaces, GraphQL Code Generator, Docker Compose |
 
-## Project structure
+## Quick start
 
-```
-nexus/
-├── apps/
-│   ├── api/                  # GraphQL + REST backend
-│   │   ├── prisma/           # schema, migrations, seed, verify script
-│   │   ├── src/
-│   │   │   ├── config/       # env validation, logger
-│   │   │   ├── db/           # Prisma client
-│   │   │   ├── repositories/ # all database queries
-│   │   │   ├── services/     # business rules (status transitions, validation)
-│   │   │   ├── graphql/      # schema.graphql, resolvers, DataLoaders, error formatting
-│   │   │   ├── rest/         # metrics webhook + REST error handler
-│   │   │   └── errors/       # typed application errors
-│   │   ├── scripts/          # N+1 query demo
-│   │   └── test/             # unit + integration tests
-│   └── web/                  # Angular dashboard
-│       └── src/app/
-│           ├── core/graphql/ # generated, typed GraphQL operations
-│           ├── features/     # creators, campaigns, insights
-│           └── shared/       # status chips, money pipe, line chart, loading/error state
-├── packages/
-│   └── shared-types/         # shared enum types
-├── docs/                     # API reference, ERD, N+1 demo output, AI log
-├── docker-compose.yml
-└── .env.example
-```
-
-**Request flow in the API:**
-`GraphQL resolver / REST route → Service (business rules) → Repository (Prisma) → PostgreSQL`
-
-Services depend on repository interfaces rather than Prisma directly, so you can unit-test them with mocks. DataLoaders are created per request to batch related lookups and avoid N+1 queries.
-
----
-
-## Prerequisites
-
-- [Node.js](https://nodejs.org/) 22+ and npm
-- [Docker](https://www.docker.com/) with Docker Compose
-
----
-
-## Getting started
-
-All commands run from the `nexus/` directory.
+Requirements: Node.js **22.22.3 or newer within Node 22**, npm 10+, and a running
+Docker installation. `nexus/.nvmrc` pins the tested Node version. The commands use
+a macOS/Linux shell or WSL and start from this README's directory.
 
 ```bash
 cd nexus
-
-# 1. Configure environment
 cp .env.example .env
-
-# 2. Start PostgreSQL (and optionally Adminer, a browser DB client)
-docker compose up -d db adminer
-
-# 3. Install dependencies for all workspaces
-npm install
-
-# 4. Create the database tables
-npm run db:migrate
-
-# 5. Load deterministic sample data, then sanity-check it
+npm ci
+docker compose up -d --wait db
+npm run db:deploy
 npm run db:seed
 npm run db:verify
+```
 
-# 6. Run the API (terminal 1)
+`npm ci` generates the Prisma client automatically. `db:deploy` applies the
+committed migrations without resetting the database.
+
+**The seed replaces all application rows in the configured database.** Use the
+local demo database, not data you want to keep.
+
+From `nexus/`, start the API:
+
+```bash
 npm run dev
+```
 
-# 7. Run the web app (terminal 2)
+In a second terminal, also from `nexus/`, start Angular:
+
+```bash
 npm run dev:web
 ```
 
-Then open:
+Open [localhost:4200](http://localhost:4200).
 
-| What | URL |
-|---|---|
-| Web dashboard | http://localhost:4200 |
-| GraphQL API (with browser explorer) | http://localhost:3000/graphql |
-| Health check | http://localhost:3000/healthz |
-| Adminer (DB browser) | http://localhost:8080 (server `db`, user `nexus`, password `nexus_dev_pw`, database `nexus`) |
+| Service                            | Address                       |
+| ---------------------------------- | ----------------------------- |
+| Dashboard                          | http://localhost:4200         |
+| GraphQL                            | http://localhost:3000/graphql |
+| Health                             | http://localhost:3000/healthz |
+| Development database               | localhost:5433                |
+| Isolated integration-test database | localhost:5434                |
 
-### Sample data
+The frontend uses `/graphql`; the development proxy forwards it to port 3000.
+If you change the API port, update `apps/web/proxy.conf.json` as well.
 
-The seed uses a fixed random seed and a fixed date window ending 2026-01-15, so every run produces identical data: 14 brands, 80 creators, 22 campaigns, 100+ deliverables, 1,000+ metrics snapshots, and 3 mock insights. `db:verify` checks these volumes and the key business rules.
+API, Prisma, seed, and demo commands load `nexus/.env` consistently, including
+when npm runs a workspace command from `apps/api`. Exported variables take
+precedence; an API-local `.env` is a fallback. Keep credentials out of Git.
 
----
-
-## Environment variables
-
-Defined in `nexus/.env` and validated at startup (the API refuses to boot with bad config).
-
-| Variable | Default | Description |
-|---|---|---|
-| `DATABASE_URL` | `postgresql://nexus:nexus_dev_pw@localhost:5433/nexus?schema=public` | PostgreSQL connection string |
-| `PORT` | `3000` | API port |
-| `NODE_ENV` | `development` | `development`, `test`, or `production` |
-
----
-
-## Scripts
-
-### From `nexus/` (root)
-
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the API with hot reload |
-| `npm run dev:web` | Start the Angular dev server |
-| `npm run build` | Build all workspaces |
-| `npm run db:migrate` | Apply/create Prisma migrations (dev) |
-| `npm run db:seed` | Wipe and reseed sample data |
-| `npm run db:verify` | Check seeded data volumes and invariants |
-| `npm run db:reset` | Drop the database, re-run migrations, and reseed |
-
-### API workspace (`npm run <script> -w apps/api`)
-
-| Command | What it does |
-|---|---|
-| `test:unit` | Service-level unit tests (no database needed) |
-| `test:integration` | Starts the test database in Docker on port 5434, applies migrations, runs HTTP tests |
-| `test:coverage` | Unit tests with a coverage report |
-| `test:db:down` | Remove the test database container |
-| `codegen` | Regenerate resolver types from `schema.graphql` |
-| `demo:n-plus-one` | Show query counts with vs. without DataLoader |
-| `build` / `start` | Compile to `dist/` and run the compiled server |
-
-### Web workspace (`npm run <script> -w apps/web`)
-
-| Command | What it does |
-|---|---|
-| `start` | Angular dev server |
-| `build` | Production build |
-| `test` | Vitest unit tests |
-| `codegen` | Regenerate typed operations from the API schema and `*.graphql` files |
-
-> After editing `apps/api/src/graphql/schema.graphql`, run **both** codegen scripts. Never hand-edit files in a `generated/` folder.
-
----
-
-## API overview
-
-| Endpoint | Purpose |
-|---|---|
-| `POST /graphql` | All reads and writes for creators, brands, campaigns, deliverables, metrics, insights |
-| `POST /webhooks/metrics` | Ingest a metrics snapshot for a posted deliverable |
-| `GET /healthz` | Liveness check |
-
-**Pagination:** every list returns `{ items, pageInfo }`. Defaults are offset `0` and limit `20`, and the maximum limit is `50`.
-
-**Errors:** errors carry a code in `errors[].extensions.code` (GraphQL) or `error.code` (REST): `BAD_USER_INPUT`, `NOT_FOUND`, `CONFLICT`, `INVALID_TRANSITION`, `INTERNAL_SERVER_ERROR`. Stack traces are never exposed.
-
-**Lifecycle rules enforced by the API:**
-
-- **Creator:** `PROSPECT → ACTIVE | CHURNED`, `ACTIVE ⇄ PAUSED`, any → `CHURNED`
-- **Campaign:** `DRAFT → ACTIVE | CANCELLED`, `ACTIVE → COMPLETED | CANCELLED`
-- **Deliverable:** main path is `ASSIGNED → IN_REVIEW → APPROVED → POSTED`, and an item can also step back or become `OVERDUE`. `POSTED` is final and requires a valid http(s) `postedUrl`.
-- A creator must be assigned to a campaign before receiving deliverables. Due dates must fall within the campaign window.
-- Metrics can only be recorded for `POSTED` deliverables, and values can never decrease.
-
-Example webhook call:
+Stop the development database while preserving its volume with:
 
 ```bash
-curl -X POST http://localhost:3000/webhooks/metrics \
-  -H "Content-Type: application/json" \
-  -d '{
-    "deliverableId": "<uuid of a POSTED deliverable>",
-    "capturedAt": "2026-01-15T12:00:00Z",
-    "views": 1200, "likes": 140, "comments": 12, "shares": 9, "watchTimeSeconds": 5400
-  }'
+docker compose stop db
 ```
 
-See [`nexus/docs/api/graphql.md`](nexus/docs/api/graphql.md) for the full reference and [`nexus/docs/erd.md`](nexus/docs/erd.md) for the data model.
+## Reproducible demo data
 
----
+| Records               | Count |
+| --------------------- | ----: |
+| Creators              |    80 |
+| Brands                |    14 |
+| Campaigns             |    22 |
+| Creator assignments   |    89 |
+| Deliverables          |   184 |
+| Performance snapshots | 1,916 |
+| Mock insights         |     3 |
 
-## Ports
+The seed uses fixed random and date anchors, ending January 15, 2026. Records
+do not move with today's date. `db:verify` checks volumes, assignment consistency,
+posted-only snapshots, cumulative growth, and the observed date span.
 
-| Service | Port |
-|---|---|
-| API | 3000 |
-| Web | 4200 |
-| PostgreSQL (dev) | 5433 |
-| PostgreSQL (tests) | 5434 |
-| Adminer | 8080 |
+Money is stored as integer cents and displayed in USD. Database timestamps use
+`timestamptz`; chart grouping uses UTC days.
 
----
+## Checks and build
 
-## Known issues and roadmap
+Run from `nexus/`:
 
-- **`Campaign.spentCents` has no resolver.** The Campaign board and Campaign detail pages currently fail with an internal server error.
-- **Root `npm test` exits with failure** because `packages/shared-types` has npm's placeholder test script. `npm run lint` is not configured.
-- **The web app is read-only.** Mutations (create creator/campaign, assign, status changes) exist in the API but have no UI yet.
-- **Insights are mock data.** Real AI generation is planned for a later phase.
-- **No authentication or authorization.** CORS is open and the API URL is hard-coded to `localhost:3000`. This setup is not deployment-ready.
-- Deliverables are not marked `OVERDUE` automatically.
-- Creator table sorting applies to the current page only, and the campaign board loads the first 50 campaigns.
-- Test scripts use POSIX shell syntax. On Windows, use WSL or Git Bash.
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
----
+- `lint` runs ESLint on application code, tests, scripts, and shared types.
+- `typecheck` regenerates GraphQL types and checks API code/tests/scripts,
+  frontend code/tests/templates, and shared types.
+- `test` runs service coverage, frontend tests without watch mode, and PostgreSQL
+  integration tests. Docker must be running. Integration tests reset only the
+  separate `nexus_test` database on port 5434.
+- `build` creates the Node API and optimized Angular lazy chunks. It does not
+  start a site or publish a URL.
 
-## License
+Individual commands:
 
-[MIT](LICENSE) © 2026 Segni Melaku
+```bash
+npm run test:unit
+npm run test:integration
+npm run codegen
+npm run db:generate
+npm run db:migrate --workspace=apps/api -- --name describe_your_change
+npm run demo:n-plus-one --workspace=apps/api
+npm run test:db:down --workspace=apps/api
+```
+
+The batching demo compares **ten creator-to-deliverable child queries with one
+batched query**. It excludes the initial creator lookup and does not claim that
+an entire dashboard uses a single database call.
+
+The GitHub Actions workflow runs lint, types, migrations, tests, seed
+verification, and builds with a PostgreSQL service. Enable branch protection
+separately if those checks should block merges; local verification does not
+establish that a remote GitHub run has passed.
+
+Build output:
+
+```text
+nexus/apps/api/dist/
+nexus/apps/web/dist/web/browser/
+```
+
+## Data flow and correctness
+
+```text
+Angular component -> feature-scoped signal facade -> typed Apollo operation
+  -> GraphQL resolver / request-scoped DataLoader
+  -> service -> repository -> PostgreSQL
+
+Metrics webhook -> Zod validation -> metrics service -> locked database write
+```
+
+Services own business rules; repositories own database queries. Signal-driven
+request variables and `switchMap` replace old observable queries when filters,
+pages, or retry state changes.
+
+Campaign spend sums agreed assignment rates across the campaign, independently
+of pagination. Chart totals select the latest snapshot within each UTC day and
+carry forward each deliverable's last available values before summing.
+
+Metrics ingestion requires a posted deliverable, an ISO timestamp, and
+nonnegative integer counters. Timestamps must increase and counters must not
+decrease. A per-deliverable transaction lock serializes concurrent requests.
+Duplicate and backdated timestamps return HTTP 409; unchanged counters at a
+newer timestamp are valid.
+
+## Current scope
+
+- The dashboard is a local read interface. Lifecycle changes are available
+  through API mutations, not frontend create/edit forms.
+- The roster supports pagination; sorting applies to the loaded page.
+- API pages cap at 50. Board/insights load up to 50 records; creator detail
+  loads up to 10 campaigns; campaign detail loads up to 50 assignments,
+  deliverables, and snapshots per deliverable. Truncated collections are labeled.
+  Charts are withheld if their source collection is incomplete.
+- Spend represents committed assignment rates, not payment transactions.
+- Live scraping, model inference, authentication, and cloud deployment are
+  future work. Deploying the static frontend requires SPA routing fallback and
+  a same-origin `/graphql` reverse proxy to the API.
+
+## Documentation
+
+- [API contracts](nexus/docs/api/graphql.md)
+- [Data model](nexus/docs/erd.md)
+- [Verification results](nexus/docs/verification.md)
+- [Metrics ingestion decision](nexus/docs/adr/metrics-ingestion.md)
+- [AI assistance log](nexus/docs/ai-log.md)
+
+[MIT License](LICENSE).

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, segni]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nexus
+    env:
+      DATABASE_URL: postgresql://nexus_test:nexus_test_pw@localhost:5434/nexus_test?schema=public
+      NODE_ENV: test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nexus_test
+          POSTGRES_PASSWORD: nexus_test_pw
+          POSTGRES_DB: nexus_test
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nexus_test -d nexus_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: nexus/.nvmrc
+          cache: npm
+          cache-dependency-path: nexus/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run db:deploy
+      - run: npm run test:unit
+      - run: npm run test:integration:ci
+      - run: npm run db:seed
+      - run: npm run db:verify
+      - run: npm run build

@@ -54,6 +54,18 @@ describe('toCampaignViewsSeries', () => {
       toCampaignViewsSeries([{ metrics: { items: [{ capturedAt: 'not-a-date', views: 1 }] } }]),
     ).toThrow('Invalid capturedAt value');
   });
+
+  it.each([true, false])('uses the last snapshot within a UTC day (reversed=%s)', (reversed) => {
+    const snapshots = [
+      { capturedAt: '2026-01-01T01:00:00Z', views: 100 },
+      { capturedAt: '2026-01-01T23:00:00Z', views: 200 },
+      { capturedAt: '2026-01-02T05:00:00Z', views: 300 },
+    ];
+    const result = toCampaignViewsSeries([
+      { metrics: { items: reversed ? [...snapshots].reverse() : snapshots } },
+    ]);
+    expect(result.map((point) => point.value)).toEqual([200, 300]);
+  });
 });
 
 describe('LineChartComponent', () => {

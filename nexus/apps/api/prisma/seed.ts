@@ -1,7 +1,5 @@
-import 'dotenv/config'; // WHY: Prisma 6 does NOT auto-load .env. Running this via
-                        // `tsx prisma/seed.ts` (your `npm run seed`) without it leaves
-                        // DATABASE_URL undefined. Harmless when `db:seed` already loaded it.
-import { faker } from '@faker-js/faker';
+import "../src/config/load-env.js";
+import { faker } from "@faker-js/faker";
 import {
   PrismaClient,
   Platform,
@@ -11,31 +9,39 @@ import {
   DeliverableType,
   DeliverableStatus,
   InsightScope,
-} from '@prisma/client';
+} from "@prisma/client";
 
 const prisma = new PrismaClient();
 
 // ─── Knobs ───────────────────────────────────────────────────────────────────
 // Tuned to clear the §7 floors with headroom. If db:verify complains, raise these.
-const SEED = 42;                          // WHY: fixed PRNG seed -> identical data every run
-const NUM_BRANDS = 14;                    // floor 10
-const NUM_CREATORS = 80;                  // floor 50
-const NUM_CAMPAIGNS = 22;                 // floor 15
+const SEED = 42; // WHY: fixed PRNG seed -> identical data every run
+const NUM_BRANDS = 14; // floor 10
+const NUM_CREATORS = 80; // floor 50
+const NUM_CAMPAIGNS = 22; // floor 15
 const CREATORS_PER_CAMPAIGN = { min: 2, max: 6 };
 const DELIVERABLES_PER_PAIR = { min: 1, max: 3 };
-const NUM_INSIGHTS = 3;                   // §5: "seed with 2-3 fake rows"
+const NUM_INSIGHTS = 3; // §5: "seed with 2-3 fake rows"
 
 // ─── Time anchor ─────────────────────────────────────────────────────────────
 const DAY = 24 * 60 * 60 * 1000;
 const SIM_DAYS = 90;
 // WHY a literal date, never `new Date()`: keeps the 90-day window (and every
 // chart and date-based test) stable across machines and across calendar days.
-const SIM_END = new Date('2026-01-15T00:00:00.000Z');
+const SIM_END = new Date("2026-01-15T00:00:00.000Z");
 const SIM_START = new Date(SIM_END.getTime() - SIM_DAYS * DAY);
 
 const INDUSTRIES = [
-  'Beauty', 'Apparel', 'Fitness', 'Food & Beverage', 'Gaming',
-  'Consumer Electronics', 'Travel', 'Home & Lifestyle', 'Fintech', 'Wellness',
+  "Beauty",
+  "Apparel",
+  "Fitness",
+  "Food & Beverage",
+  "Gaming",
+  "Consumer Electronics",
+  "Travel",
+  "Home & Lifestyle",
+  "Fintech",
+  "Wellness",
 ];
 
 async function main() {
@@ -64,14 +70,14 @@ async function main() {
     const lastRaw = faker.person.lastName();
     // `i` suffix guarantees the @unique handle constraint holds.
     const handle =
-      `${firstRaw}${lastRaw}`.toLowerCase().replace(/[^a-z]/g, '') + i;
+      `${firstRaw}${lastRaw}`.toLowerCase().replace(/[^a-z]/g, "") + i;
 
     // Follower tiers, weighted toward micro/mid influencers.
     const [lo, hi] = faker.helpers.weightedArrayElement([
-      { weight: 30, value: [1_000, 10_000] as const },     // nano
-      { weight: 40, value: [10_000, 100_000] as const },    // micro
-      { weight: 22, value: [100_000, 500_000] as const },   // mid
-      { weight: 8, value: [500_000, 2_000_000] as const },  // macro
+      { weight: 30, value: [1_000, 10_000] as const }, // nano
+      { weight: 40, value: [10_000, 100_000] as const }, // micro
+      { weight: 22, value: [100_000, 500_000] as const }, // mid
+      { weight: 8, value: [500_000, 2_000_000] as const }, // macro
     ]);
     const followerCount = faker.number.int({ min: lo, max: hi });
 
@@ -117,17 +123,26 @@ async function main() {
       from: new Date(SIM_START.getTime() - 30 * DAY),
       to: SIM_END,
     });
-    const end = new Date(start.getTime() + faker.number.int({ min: 14, max: 56 }) * DAY);
+    const end = new Date(
+      start.getTime() + faker.number.int({ min: 14, max: 56 }) * DAY,
+    );
 
     // Status agrees with the dates so the Phase 3 board looks coherent.
     let status: CampaignStatus;
-    if (faker.number.int({ min: 1, max: 100 }) <= 8) status = CampaignStatus.CANCELLED;
+    if (faker.number.int({ min: 1, max: 100 }) <= 8)
+      status = CampaignStatus.CANCELLED;
     else if (end < SIM_END) status = CampaignStatus.COMPLETED;
     else if (start > SIM_END) status = CampaignStatus.DRAFT;
     else status = CampaignStatus.ACTIVE;
 
     const season = faker.helpers.arrayElement([
-      'Spring', 'Summer', 'Fall', 'Winter', 'Holiday', 'Back-to-School', 'Launch',
+      "Spring",
+      "Summer",
+      "Fall",
+      "Winter",
+      "Holiday",
+      "Back-to-School",
+      "Launch",
     ]);
 
     return {
@@ -144,11 +159,15 @@ async function main() {
   // ── Campaign <-> Creator assignments ────────────────────────────────────────
   // Only active/paused creators get booked; prospects & churned don't.
   const bookable = creators.filter(
-    (c) => c.status === CreatorStatus.ACTIVE || c.status === CreatorStatus.PAUSED,
+    (c) =>
+      c.status === CreatorStatus.ACTIVE || c.status === CreatorStatus.PAUSED,
   );
 
   const campaignCreators: Array<{
-    campaignId: string; creatorId: string; agreedRateCents: number; role: CampaignRole;
+    campaignId: string;
+    creatorId: string;
+    agreedRateCents: number;
+    role: CampaignRole;
   }> = [];
 
   for (const campaign of campaigns) {
@@ -177,18 +196,37 @@ async function main() {
   const creatorById = new Map(creators.map((c) => [c.id, c]));
 
   const TYPE_POOL: Record<Platform, DeliverableType[]> = {
-    [Platform.TIKTOK]: [DeliverableType.VIDEO, DeliverableType.VIDEO, DeliverableType.STORY],
-    [Platform.INSTAGRAM]: [DeliverableType.POST, DeliverableType.STORY, DeliverableType.VIDEO],
+    [Platform.TIKTOK]: [
+      DeliverableType.VIDEO,
+      DeliverableType.VIDEO,
+      DeliverableType.STORY,
+    ],
+    [Platform.INSTAGRAM]: [
+      DeliverableType.POST,
+      DeliverableType.STORY,
+      DeliverableType.VIDEO,
+    ],
     [Platform.YOUTUBE]: [DeliverableType.VIDEO, DeliverableType.LIVESTREAM],
   };
 
   const deliverables: Array<{
-    id: string; campaignId: string; creatorId: string; type: DeliverableType;
-    dueDate: Date; postedUrl: string | null; status: DeliverableStatus;
+    id: string;
+    campaignId: string;
+    creatorId: string;
+    type: DeliverableType;
+    dueDate: Date;
+    postedUrl: string | null;
+    status: DeliverableStatus;
   }> = [];
   const metrics: Array<{
-    id: string; deliverableId: string; capturedAt: Date;
-    views: number; likes: number; comments: number; shares: number; watchTimeSeconds: number;
+    id: string;
+    deliverableId: string;
+    capturedAt: Date;
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    watchTimeSeconds: number;
   }> = [];
 
   for (const cc of campaignCreators) {
@@ -197,8 +235,13 @@ async function main() {
     const n = faker.number.int(DELIVERABLES_PER_PAIR);
 
     for (let d = 0; d < n; d++) {
-      const dueDate = faker.date.between({ from: campaign.startDate, to: campaign.endDate });
-      const type = faker.helpers.arrayElement(TYPE_POOL[creator.primaryPlatform]);
+      const dueDate = faker.date.between({
+        from: campaign.startDate,
+        to: campaign.endDate,
+      });
+      const type = faker.helpers.arrayElement(
+        TYPE_POOL[creator.primaryPlatform],
+      );
 
       let status: DeliverableStatus;
       let postedUrl: string | null = null;
@@ -223,14 +266,21 @@ async function main() {
 
       const deliverableId = faker.string.uuid();
       deliverables.push({
-        id: deliverableId, campaignId: campaign.id, creatorId: creator.id,
-        type, dueDate, postedUrl, status,
+        id: deliverableId,
+        campaignId: campaign.id,
+        creatorId: creator.id,
+        type,
+        dueDate,
+        postedUrl,
+        status,
       });
 
       if (status !== DeliverableStatus.POSTED) continue;
 
       // ── Metrics time series (only for POSTED) ──
-      const postedAt = new Date(dueDate.getTime() + faker.number.int({ min: 0, max: 2 }) * DAY);
+      const postedAt = new Date(
+        dueDate.getTime() + faker.number.int({ min: 0, max: 2 }) * DAY,
+      );
       const windowMs = SIM_END.getTime() - postedAt.getTime();
       if (windowMs <= DAY) continue; // posted essentially at the sim's end -> no room for a curve
 
@@ -243,13 +293,15 @@ async function main() {
       );
       const k = faker.number.int({ min: 20, max: 45 }) / 10; // curve steepness 2.0-4.5
       const likeRatio = creator.engagementRate;
-      const commentRatio = likeRatio * (faker.number.int({ min: 4, max: 10 }) / 100);
-      const shareRatio = likeRatio * (faker.number.int({ min: 6, max: 16 }) / 100);
+      const commentRatio =
+        likeRatio * (faker.number.int({ min: 4, max: 10 }) / 100);
+      const shareRatio =
+        likeRatio * (faker.number.int({ min: 6, max: 16 }) / 100);
       const secsPerView = faker.number.int({ min: 4, max: 35 });
 
       for (let i = 1; i <= captures; i++) {
-        const t = i / captures;                 // 0 < t <= 1
-        const frac = 1 - Math.exp(-k * t);       // saturating growth, strictly increasing
+        const t = i / captures; // 0 < t <= 1
+        const frac = 1 - Math.exp(-k * t); // saturating growth, strictly increasing
         const views = Math.round(finalViews * frac);
         metrics.push({
           id: faker.string.uuid(),
@@ -276,10 +328,10 @@ async function main() {
       scope: onCampaign ? InsightScope.CAMPAIGN : InsightScope.CREATOR,
       scopeId,
       generatedAt: faker.date.between({ from: SIM_START, to: SIM_END }),
-      model: faker.helpers.arrayElement(['claude-3-5-sonnet', 'gpt-4o-mini']),
+      model: faker.helpers.arrayElement(["claude-3-5-sonnet", "gpt-4o-mini"]),
       summaryText: faker.lorem.sentences(2),
       payloadJson: {
-        sentiment: faker.helpers.arrayElement(['positive', 'neutral', 'mixed']),
+        sentiment: faker.helpers.arrayElement(["positive", "neutral", "mixed"]),
         confidence: faker.number.int({ min: 60, max: 98 }) / 100,
         highlights: [faker.company.buzzPhrase(), faker.company.buzzPhrase()],
       },
@@ -296,8 +348,10 @@ async function main() {
   await prisma.insight.createMany({ data: insights });
 
   // ── Summary (so you can eyeball the volumes) ────────────────────────────────
-  const posted = deliverables.filter((d) => d.status === DeliverableStatus.POSTED).length;
-  console.log('Seed complete.');
+  const posted = deliverables.filter(
+    (d) => d.status === DeliverableStatus.POSTED,
+  ).length;
+  console.log("Seed complete.");
   console.table({
     brands: brands.length,
     creators: creators.length,

@@ -20,15 +20,15 @@ maximum of `50` and a minimum of `1`; negative offsets become `0`.
 GraphQL errors return the code in `errors[].extensions.code`. REST errors return
 it in `error.code`.
 
-| Code | Meaning |
-|---|---|
-| `BAD_USER_INPUT` | Input failed transport or business validation. |
-| `NOT_FOUND` | A requested entity does not exist. |
-| `CONFLICT` | The request conflicts with existing state or cumulative metrics. |
-| `INVALID_TRANSITION` | A lifecycle status change is not allowed. |
-| `GRAPHQL_PARSE_FAILED` | The GraphQL document could not be parsed. |
-| `GRAPHQL_VALIDATION_FAILED` | The document does not match the schema. |
-| `INTERNAL_SERVER_ERROR` | An unexpected failure occurred; internal details are hidden. |
+| Code                        | Meaning                                                          |
+| --------------------------- | ---------------------------------------------------------------- |
+| `BAD_USER_INPUT`            | Input failed transport or business validation.                   |
+| `NOT_FOUND`                 | A requested entity does not exist.                               |
+| `CONFLICT`                  | The request conflicts with existing state or cumulative metrics. |
+| `INVALID_TRANSITION`        | A lifecycle status change is not allowed.                        |
+| `GRAPHQL_PARSE_FAILED`      | The GraphQL document could not be parsed.                        |
+| `GRAPHQL_VALIDATION_FAILED` | The document does not match the schema.                          |
+| `INTERNAL_SERVER_ERROR`     | An unexpected failure occurred; internal details are hidden.     |
 
 ## Example query
 
@@ -55,14 +55,16 @@ query CreatorRoster {
 
 ```graphql
 mutation CreateCreator {
-  createCreator(input: {
-    handle: "sample_creator"
-    displayName: "Sample Creator"
-    primaryPlatform: TIKTOK
-    followerCount: 10000
-    engagementRate: 0.05
-    ratePerPost: 50000
-  }) {
+  createCreator(
+    input: {
+      handle: "sample_creator"
+      displayName: "Sample Creator"
+      primaryPlatform: TIKTOK
+      followerCount: 10000
+      engagementRate: 0.05
+      ratePerPost: 50000
+    }
+  ) {
     id
     handle
     status
@@ -75,6 +77,12 @@ mutation CreateCreator {
 The webhook accepts a cumulative metrics snapshot for a deliverable whose
 status is `POSTED`. Every metric must be a non-negative integer and cannot be
 lower than the corresponding value in the latest snapshot.
+
+`capturedAt` must be an ISO timestamp with a timezone and strictly later than
+the last stored timestamp. Duplicate and backdated timestamps return HTTP 409,
+including under concurrent calls. Per-deliverable transactional locks keep
+validation and insertion atomic. Equal counters are allowed at newer timestamps;
+historical backfills and idempotent timestamp retries are not supported.
 
 ```json
 {

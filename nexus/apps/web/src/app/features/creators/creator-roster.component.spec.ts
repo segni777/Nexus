@@ -218,4 +218,24 @@ describe('CreatorRosterComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('No creators match those filters.');
   });
+
+  it('moves focus into the drawer, traps Tab, and restores its opening control', async () => {
+    const action = fixture.nativeElement.querySelector('tbody button') as HTMLButtonElement;
+    action.focus();
+    action.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const close = fixture.nativeElement.querySelector(
+      '[aria-label="Close creator details"]',
+    ) as HTMLButtonElement;
+    expect(document.activeElement).toBe(close);
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, bubbles: true });
+    close.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(close);
+    close.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(action);
+  });
 });

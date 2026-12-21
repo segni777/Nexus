@@ -1,14 +1,14 @@
-import { DateTimeResolver, JSONResolver } from 'graphql-scalars';
-import { normalizePage } from '../repositories/page.js';
-import { pageRows, toConnection } from './connections.js';
-import type { Resolvers } from './generated/resolver-types.js';
+import { DateTimeResolver, JSONResolver } from "graphql-scalars";
+import { normalizePage } from "../repositories/page.js";
+import { pageRows, toConnection } from "./connections.js";
+import type { Resolvers } from "./generated/resolver-types.js";
 
 export const resolvers: Resolvers = {
   DateTime: DateTimeResolver,
   JSON: JSONResolver,
 
   Query: {
-    health: () => 'ok',
+    health: () => "ok",
     brand: (_parent, { id }, { services }) => services.brands.get(id),
     brands: async (_parent, { page }, { services }) =>
       toConnection(await services.brands.list(page)),
@@ -18,7 +18,8 @@ export const resolvers: Resolvers = {
     campaign: (_parent, { id }, { services }) => services.campaigns.get(id),
     campaigns: async (_parent, { page, filter }, { services }) =>
       toConnection(await services.campaigns.list(filter ?? {}, page)),
-    deliverable: (_parent, { id }, { services }) => services.deliverables.get(id),
+    deliverable: (_parent, { id }, { services }) =>
+      services.deliverables.get(id),
     deliverables: async (_parent, { page, filter }, { services }) =>
       toConnection(await services.deliverables.list(filter ?? {}, page)),
     insights: async (_parent, { page, scope, scopeId }, { services }) =>
@@ -26,10 +27,12 @@ export const resolvers: Resolvers = {
   },
 
   Mutation: {
-    createCreator: (_parent, { input }, { services }) => services.creators.create(input),
+    createCreator: (_parent, { input }, { services }) =>
+      services.creators.create(input),
     updateCreatorStatus: (_parent, { id, status }, { services }) =>
       services.creators.updateStatus(id, status),
-    createCampaign: (_parent, { input }, { services }) => services.campaigns.create(input),
+    createCampaign: (_parent, { input }, { services }) =>
+      services.campaigns.create(input),
     updateCampaignStatus: (_parent, { id, status }, { services }) =>
       services.campaigns.updateStatus(id, status),
     assignCreatorToCampaign: (_parent, { input }, { services }) =>
@@ -47,7 +50,9 @@ export const resolvers: Resolvers = {
 
   Creator: {
     campaigns: async (creator, { page }, { services }) =>
-      toConnection(await services.campaigns.list({ creatorId: creator.id }, page)),
+      toConnection(
+        await services.campaigns.list({ creatorId: creator.id }, page),
+      ),
     deliverables: async (creator, { page }, { loaders }) => {
       const normalized = normalizePage(page);
       const rows = await loaders.deliverablesByCreatorId.load(creator.id);
@@ -56,11 +61,16 @@ export const resolvers: Resolvers = {
   },
 
   Campaign: {
-    brand: (campaign, _args, { loaders }) => loaders.brandById.load(campaign.brandId),
+    spentCents: (campaign, _args, { loaders }) =>
+      loaders.spentCentsByCampaignId.load(campaign.id),
+    brand: (campaign, _args, { loaders }) =>
+      loaders.brandById.load(campaign.brandId),
     creators: async (campaign, { page }, { services }) =>
       toConnection(await services.campaigns.listAssignments(campaign.id, page)),
     deliverables: async (campaign, { page }, { services }) =>
-      toConnection(await services.deliverables.list({ campaignId: campaign.id }, page)),
+      toConnection(
+        await services.deliverables.list({ campaignId: campaign.id }, page),
+      ),
   },
 
   CampaignCreator: {

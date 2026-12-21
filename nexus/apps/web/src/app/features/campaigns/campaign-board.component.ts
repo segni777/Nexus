@@ -30,6 +30,9 @@ export function spendPercent(spentCents: number, budgetCents: number): number {
     />
 
     @if (facade.state().status === 'ready') {
+      @if (facade.pageInfo()?.hasNextPage) {
+        <p role="status">Showing the first 50 of {{ facade.pageInfo()?.totalCount }} campaigns.</p>
+      }
       <div class="board">
         @for (status of statuses; track status) {
           <section class="column" [attr.aria-labelledby]="status + '-heading'">

@@ -70,6 +70,11 @@ export class CampaignBoardFacade {
     return groups;
   });
 
+  readonly pageInfo = computed(() => {
+    const result = this.result();
+    return result?.dataState === 'complete' ? result.data.campaigns.pageInfo : null;
+  });
+
   retry(): void {
     this.refreshKey.update((value) => value + 1);
   }

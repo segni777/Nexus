@@ -66,6 +66,18 @@ export class CampaignDetailFacade {
       : [];
   });
 
+  readonly completeMetrics = computed(() => {
+    const state = this.state();
+    if (state.status !== 'ready' || !state.data) return false;
+    const deliverables = state.data.deliverables;
+    return (
+      deliverables.items.length === deliverables.pageInfo.totalCount &&
+      deliverables.items.every(
+        (item) => item.metrics.items.length === item.metrics.pageInfo.totalCount,
+      )
+    );
+  });
+
   retry(): void {
     this.refreshKey.update((value) => value + 1);
   }
